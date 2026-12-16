@@ -1,0 +1,32 @@
+# Phase 0: risk findings
+
+Status key: ✅ verified · 🟡 verified in docs, untested on a site · ⛔ blocked
+
+## Path A: bulk agent invoke 🟡
+Source: Atlassian's Jira Cloud v3 OpenAPI spec (`swagger-v3.v3.json`), fetched 2026-12-17.
+
+| Endpoint | Purpose | Flag | OAuth scope (classic) |
+|---|---|---|---|
+| `POST /rest/api/3/agents/bulk/invoke/batch` | 1–50 `{agentId, issueId, requestId, userPrompt?}` plus `clientMutationId` (UUID) | `x-experimental` | `write:jira-work` |
+| `POST /rest/api/3/agents/bulk/invoke/uniform` | 1 agent on 1–50 issues | `x-experimental` | `write:jira-work` |
+| `POST /rest/api/3/agents/sessions/search` | Session summaries for 1–20 work items: `state` (e.g. `WORKING`, `INPUT_REQUIRED`), `startedAt`, `lastStateChangeAt`, `conversationId` | `x-experimental` | `read:jira-work` |
+
+- The response is session-start only: each result is `STARTED`, `ALREADY_STARTED`, `FAILED`, `RATE_LIMITED` or `IN_DOUBT`. Item errors arrive inside HTTP 200 responses. They include `AGENT_NOT_ASSIGNABLE` (the agent's Work item surface toggle is off), `AGENT_NOT_FOUND` and `CONCURRENCY_SATURATED`.
+- `success: true` only means at least one item started, so check every item.
+- Permissions: the global Bulk change permission, plus Browse on the projects.
+- Connect scope is `INACCESSIBLE`. The spec doesn't say whether Forge can call these asApp or asUser. **This must be tested on a site** with the probe page.
+- `sessions/search` gives the runner a done-signal (session state), in addition to the changelog.
+
+## Path B: Automation fallback 🟡
+Template: [path-b-automation-rule.md](path-b-automation-rule.md). Rules are created manually per agent. The probe triggers Path B by adding the `canary:run` label.
+
+## Forge modules 🟡
+`manifest.yml` validates against the JSON schema bundled with `@forge/cli` 14.2.0. It contains `jira:globalPage` (UI Kit), `rovo:agent` with 2 actions, `rovo:mcp` with 4 tools, `scheduledTrigger` (day), two `consumer`s, `sql` (mysql), and an install/upgrade trigger.
+- `rovo:mcp` is Preview. External clients use `https://mcp.atlassian.com/forge/<appId>` with OAuth 2.1, and a site admin must enable external MCP access. From **2027-01-05**, apps with `rovo:mcp` must also define `app.rovo`. That date is after submission but before judging ends, so add it before the Marketplace listing.
+- Time limits (Invocation limits page): 25 s for UI resolvers; 55 s by default for consumer and scheduled-trigger functions, extendable with `timeoutSeconds` to 900 s.
+- Teamwork Graph: asUser only (`api.asUser().requestTeamworkGraph()`), scope `read:graph:jira`. Scheduled triggers have no user, so the nightly run **cannot** call Teamwork Graph. Plan: resolve owners when a suite is saved, or when a user opens a failing run, and cache the result. Nightly bug assignment falls back to the component lead.
+
+## Blocked on the developer ⛔
+1. Forge CLI is not logged in, and its first-run prompts need a real terminal. Run `npx forge login`, then `npx forge register`.
+2. Dev site: confirm Rovo and Agents in Jira are on, and create a Studio agent with the **Work item** surface toggle on.
+3. JRACLOUD-99042 reproduction needs the site: a workflow-transition Automation rule using the agent, compared with the same request from Rovo Chat.

@@ -1,0 +1,50 @@
+// Thin Jira REST helpers. Every call returns { ok, status, body } and never throws,
+// so the runner can record a failure instead of losing it.
+import api, { route } from '@forge/api';
+import { randomUUID } from 'node:crypto';
+
+const ctx = (as) => (as === 'user' ? api.asUser() : api.asApp());
+
+export async function jira(as, method, path, body) {
+  const res = await ctx(as).requestJira(path, {
+    method,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let parsed;
+  try { parsed = text ? JSON.parse(text) : null; } catch { parsed = text; }
+  return { ok: res.ok, status: res.status, body: parsed };
+}
+
+export const getIssue = (as, key) =>
+  jira(as, 'GET', route`/rest/api/3/issue/${key}?expand=changelog&fields=*all`);
+
+export const getComments = (as, key) =>
+  jira(as, 'GET', route`/rest/api/3/issue/${key}/comment?orderBy=-created&maxResults=50`);
+
+export const getChangelog = (as, key) =>
+  jira(as, 'GET', route`/rest/api/3/issue/${key}/changelog?maxResults=100`);
+
+// Path A. Experimental per the Jira v3 OpenAPI spec (x-experimental), scope write:jira-work.
+// Returns session-start outcomes only; the agent works asynchronously.
+export const bulkInvoke = (as, invocations) =>
+  jira(as, 'POST', route`/rest/api/3/agents/bulk/invoke/batch`, {
+    clientMutationId: randomUUID(),
+    invocations: invocations.map((i) => ({
+      agentId: i.agentId,
+      issueId: String(i.issueId),
+      requestId: randomUUID(),
+      ...(i.userPrompt ? { userPrompt: i.userPrompt } : {}),
+    })),
+  });
+
+// Experimental. Gives session state (e.g. WORKING, INPUT_REQUIRED) per work item: a done-signal.
+export const searchSessions = (as, issueIdOrKeys) =>
+  jira(as, 'POST', route`/rest/api/3/agents/sessions/search`, {
+    workItems: issueIdOrKeys.map((k) => ({ issueIdOrKey: String(k), limit: 25 })),
+  });
+
+// Path B. Automation rule "label canary:run added -> Use agent".
+export const addLabel = (as, key, label) =>
+  jira(as, 'PUT', route`/rest/api/3/issue/${key}`, { update: { labels: [{ add: label }] } });

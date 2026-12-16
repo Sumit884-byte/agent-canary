@@ -1,0 +1,25 @@
+{
+  "name": "agent-canary",
+  "version": "1.0.0",
+  "description": "Regression tests for Rovo agents, read back from Jira",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "@forge/cli": "^14.2.0"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.1",
+    "@forge/bridge": "^7.5.1",
+    "@forge/events": "^3.0.13",
+    "@forge/react": "^12.6.2",
+    "@forge/resolver": "^2.0.2",
+    "@forge/sql": "^4.0.13",
+    "react": "^18.3.1"
+  }
+}

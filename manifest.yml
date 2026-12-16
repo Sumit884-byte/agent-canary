@@ -1,0 +1,174 @@
+app:
+  # Replaced by `forge register` (needs a logged-in Forge CLI).
+  id: ari:cloud:ecosystem::app/REPLACE-WITH-forge-register
+  runtime:
+    name: nodejs24.x
+    memoryMB: 512
+  # "Runs on Atlassian": no permissions.external block, so no egress.
+
+permissions:
+  scopes:
+    - read:jira-work        # issues, comments, changelog, agent sessions search
+    - write:jira-work       # fixture issues, bulk agent invoke, regression bugs
+    - read:jira-user
+    - manage:jira-configuration
+    - read:graph:jira       # Teamwork Graph (asUser only)
+    - read:confluence-content.summary
+    - write:confluence-content  # knowledge-gap stubs (Phase 3)
+    - storage:app
+
+modules:
+  jira:globalPage:
+    - key: agent-canary-page
+      title: Agent Canary
+      resource: main
+      render: native
+      resolver:
+        function: resolver
+
+  rovo:agent:
+    - key: canary-coach
+      name: Canary Coach
+      description: Drafts regression cases for Rovo agents and explains Agent Canary runs.
+      prompt: resource:prompts;coach.md
+      conversationStarters:
+        - Draft test cases for my triage agent
+        - Explain the last failed run
+      actions:
+        - draft-test-cases
+        - explain-run
+
+  action:
+    - key: draft-test-cases
+      name: Draft test cases
+      function: coachActions
+      actionVerb: CREATE
+      description: Draft Agent Canary test cases for an agent from a plain description. Only saves after the user confirms.
+      inputs:
+        agent:
+          title: Agent
+          type: string
+          required: true
+          description: Name or ID of the Rovo agent under test
+        description:
+          title: Description
+          type: string
+          required: true
+          description: What the agent is supposed to do to a work item
+        confirmed:
+          title: Confirmed
+          type: boolean
+          required: false
+          description: Set to true only after the user has approved the drafted cases
+    - key: explain-run
+      name: Explain run
+      function: coachActions
+      actionVerb: GET
+      description: Explain the expected vs actual diff and failure class of an Agent Canary run.
+      inputs:
+        runId:
+          title: Run ID
+          type: string
+          required: true
+          description: The Agent Canary run ID
+    - key: list-suites
+      name: List suites
+      function: mcpTools
+      actionVerb: GET
+      description: List Agent Canary suites.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Optional owner project key filter
+    - key: run-suite
+      name: Run suite
+      function: mcpTools
+      actionVerb: TRIGGER
+      description: Start an Agent Canary suite run. Returns a run ID to poll with get-run.
+      inputs:
+        suiteId:
+          title: Suite ID
+          type: string
+          required: true
+          description: The suite to run
+    - key: get-run
+      name: Get run
+      function: mcpTools
+      actionVerb: GET
+      description: Get status and per-case results of an Agent Canary run.
+      inputs:
+        runId:
+          title: Run ID
+          type: string
+          required: true
+          description: The run ID
+    - key: get-agent-health
+      name: Get agent health
+      function: mcpTools
+      actionVerb: GET
+      description: Last run, pass rate, overdue and regressed status per agent.
+      inputs:
+        agentId:
+          title: Agent ID
+          type: string
+          required: false
+          description: Optional agent filter
+
+  rovo:mcp:
+    - key: agent-canary-mcp
+      name: Agent Canary MCP
+      tools:
+        - list-suites
+        - run-suite
+        - get-run
+        - get-agent-health
+
+  scheduledTrigger:
+    - key: nightly-canary
+      function: nightly
+      interval: day
+
+  consumer:
+    - key: runner-consumer
+      queue: canary-runner
+      function: runnerStep
+    - key: migration-consumer
+      queue: canary-migrations
+      function: runMigrations
+
+  trigger:
+    - key: on-install
+      function: onInstall
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+
+  sql:
+    - key: main
+      engine: mysql
+
+  function:
+    - key: resolver
+      handler: index.resolver
+    - key: coachActions
+      handler: index.coachActions
+    - key: mcpTools
+      handler: index.mcpTools
+    - key: nightly
+      handler: index.nightly
+    - key: runnerStep
+      handler: index.runnerStep
+      timeoutSeconds: 55
+    - key: runMigrations
+      handler: index.runMigrations
+      timeoutSeconds: 300
+    - key: onInstall
+      handler: index.onInstall
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: prompts
+    path: prompts
