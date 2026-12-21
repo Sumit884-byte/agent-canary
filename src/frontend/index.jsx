@@ -12,6 +12,21 @@ const App = () => {
   const [path, setPath] = useState({ label: 'Path A: bulk invoke (experimental)', value: 'A' });
   const [out, setOut] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [suiteId, setSuiteId] = useState('');
+  const [runId, setRunId] = useState('');
+
+  const call = async (fn, payload, after) => {
+    setBusy(true);
+    try {
+      const res = await invoke(fn, payload);
+      setOut(res);
+      if (after) after(res);
+    } catch (e) {
+      setOut({ error: String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const run = async (fn) => {
     setBusy(true);
@@ -47,6 +62,14 @@ const App = () => {
         <Button appearance="primary" isDisabled={busy || !issueKey} onClick={() => run('probeInvoke')}>Trigger agent</Button>
         <Button isDisabled={busy || !issueKey} onClick={() => run('probeReadBack')}>Read back</Button>
         <Button isDisabled={busy} onClick={() => run('migrationStatus')}>SQL migrations</Button>
+      </Inline>
+      <Heading as="h3">Runner (Phase 1)</Heading>
+      <Textfield placeholder="Suite ID" value={suiteId} onChange={(e) => setSuiteId(e.target.value)} />
+      <Textfield placeholder="Run ID" value={runId} onChange={(e) => setRunId(e.target.value)} />
+      <Inline space="space.100">
+        <Button isDisabled={busy || !agentId} onClick={() => call('seedDemoSuite', { agentId }, (r) => r.suiteId && setSuiteId(r.suiteId))}>Seed demo suite</Button>
+        <Button appearance="primary" isDisabled={busy || !suiteId} onClick={() => call('startRun', { suiteId }, (r) => r.runId && setRunId(r.runId))}>Run suite</Button>
+        <Button isDisabled={busy || !runId} onClick={() => call('runReport', { runId })}>Run report</Button>
       </Inline>
       {out && <Code language="json">{JSON.stringify(out, null, 2)}</Code>}
     </Stack>

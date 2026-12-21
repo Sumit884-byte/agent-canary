@@ -36,4 +36,18 @@ export const MIGRATIONS = [
     case_id VARCHAR(36) PRIMARY KEY,
     result_json JSON NOT NULL
   )`],
+  // Per-case state for an in-flight run: lets the queue consumer poll without holding state in memory.
+  ['v006_run_cases', `CREATE TABLE IF NOT EXISTS run_cases (
+    run_id VARCHAR(36) NOT NULL,
+    case_id VARCHAR(36) NOT NULL,
+    issue_key VARCHAR(32),
+    issue_id VARCHAR(32),
+    state VARCHAR(16) NOT NULL,
+    invoked_at VARCHAR(40),
+    deadline_ms BIGINT NOT NULL,
+    base_json JSON,
+    invoke_json JSON,
+    PRIMARY KEY (run_id, case_id)
+  )`],
+  ['v007_runs_finished', `ALTER TABLE runs ADD COLUMN finished DATETIME NULL, ADD COLUMN summary_json JSON NULL`],
 ];

@@ -3,6 +3,9 @@ import { Queue } from '@forge/events';
 import { migrationRunner } from '@forge/sql';
 import { probeInvoke, probeReadBack } from './probe';
 import { MIGRATIONS } from './schema';
+import { startRun, pollRun, runReport } from './runner';
+import { seedDemoSuite } from './demo';
+import * as db from './db';
 
 const migrationQueue = new Queue({ key: 'canary-migrations' });
 
@@ -29,6 +32,15 @@ r.define('migrationStatus', async () => {
   }
   return done.map((m) => ({ name: m.name, migratedAt: m.migratedAt }));
 });
+const safe = (name, fn) => r.define(name, async (req) => {
+  try { return await fn(req); } catch (e) { console.error(name, e); return { error: String(e?.message || e) }; }
+});
+safe('seedDemoSuite', ({ payload }) => seedDemoSuite(payload));
+safe('listSuites', ({ payload }) => db.listSuites(payload?.project));
+safe('listRuns', ({ payload }) => db.listRuns(payload.suiteId));
+// User context: the agent trigger runs asUser (asApp gives SESSION_NOT_STARTED).
+safe('startRun', ({ payload }) => startRun({ suiteId: payload.suiteId, trigger: 'manual', as: 'user' }));
+safe('runReport', ({ payload }) => runReport(payload.runId));
 export const resolver = r.getDefinitions();
 
 // ---------- Forge SQL migrations (async, retried by the platform on throw) ----------
@@ -48,9 +60,15 @@ export async function runMigrations() {
   }
 }
 
+// ---------- Runner poll step (queue consumer, asApp read-back) ----------
+export async function runnerStep(event) {
+  const out = await pollRun(event.body);
+  console.log('runnerStep', JSON.stringify(out).slice(0, 1500));
+  return out;
+}
+
 // ---------- Not implemented until later phases ----------
 const notYet = (phase) => async () => ({ error: `Not implemented yet (${phase}).` });
-export const runnerStep = notYet('Phase 1 runner');
 export const nightly = notYet('Phase 2 scheduling');
 export const coachActions = notYet('Phase 3 Canary Coach');
 export const mcpTools = notYet('Phase 3 MCP tools');

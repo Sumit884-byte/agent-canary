@@ -48,3 +48,17 @@ export const searchSessions = (as, issueIdOrKeys) =>
 // Path B. Automation rule "label canary:run added -> Use agent".
 export const addLabel = (as, key, label) =>
   jira(as, 'PUT', route`/rest/api/3/issue/${key}`, { update: { labels: [{ add: label }] } });
+
+// Fixture work item. Labelled so fixtures are easy to find and clean up.
+export const FIXTURE_LABEL = 'agent-canary-fixture';
+export const createIssue = (as, projectKey, fx) =>
+  jira(as, 'POST', route`/rest/api/3/issue`, {
+    fields: {
+      project: { key: projectKey },
+      issuetype: { name: fx.issuetype || 'Task' },
+      summary: fx.summary,
+      ...(fx.description ? { description: { type: 'doc', version: 1, content: String(fx.description).split('\n\n').map((p) => ({ type: 'paragraph', content: [{ type: 'text', text: p }] })) } } : {}),
+      ...(fx.priority ? { priority: { name: fx.priority } } : {}),
+      labels: [...new Set([...(fx.labels || []), FIXTURE_LABEL])],
+    },
+  });
