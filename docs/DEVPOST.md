@@ -24,7 +24,7 @@ Agent Canary is a Forge app for Jira that runs regression suites against Rovo ag
 ## Challenges we ran into
 - **Getting Rovo at all.** Free developer sites don't get Rovo, and a $0 Rovo plan on a trial site never set up a workspace. A Forge demo site (`forge site provision`) did.
 - **The agent API only works as a user.** Invoking as the app returns `SESSION_NOT_STARTED`, so we redesigned around user context and impersonation.
-- **Rovo asks a person to confirm agent write actions.** A pre-approval prompt doesn't skip it. Rather than hide this, we made it a first-class failure class (`awaiting_confirmation`) with guidance.
+- **Rovo asks a person to confirm agent write actions.** A pre-approval prompt doesn't skip it. Rather than hide this, we made it a first-class failure class (`awaiting_confirmation`) that never files a bug. Then we found the unattended route: an Automation rule's **Use agent** step with "Let this agent take actions" on applies changes with no confirmation. Suites can now trigger that way.
 - **The agent session search API returned 404**, so the runner detects sessions from the `AgentSession` changelog entry.
 
 ## Accomplishments we're proud of
@@ -34,7 +34,7 @@ In a real end-to-end run, we changed the agent's instructions in Studio to "Medi
 Agents need the same discipline as code: fixtures, expected state and baselines. Judging by Jira state instead of prose makes results deterministic and cheap, with zero LLM cost from the testing app.
 
 ## What's next
-- Path B (Automation-triggered agents) for confirmation-free unattended runs, once verified.
+- Create the Automation rule for a suite automatically, instead of asking the admin to set it up.
 - Teamwork Graph owner lookup with a registered persisted query.
 - Fixture clean-up, more check types (links, sub-tasks), and Confluence-surface agents.
 

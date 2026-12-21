@@ -53,15 +53,16 @@ Forge CLI 16 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 Then open **Apps → Agent Canary** in Jira:
 1. Go to **Setup**, paste your agent ID and choose **Create demo suite**. This creates 3 cases for a bug-triage agent.
 2. Open the suite and choose **Run now**.
-3. Open each fixture and confirm the agent's actions (see "Known limits" below).
+3. With the direct trigger, open each fixture and confirm the agent's actions (see "Known limits" below). With **Trigger through Automation** on, nothing needs confirming.
 4. Read the result in **Run detail**. Turn on **Run daily** to schedule the suite.
 
 ## Known limits (honest list)
 
-- **Rovo asks a person to confirm agent write actions.** An agent session waits in "Needs input" until someone chooses *Confirm selected*. A pre-approval `userPrompt` doesn't skip this; we tested it. Unattended runs therefore end as `awaiting_confirmation`, which Agent Canary reports as its own class instead of a pass or fail. Agents can ask for confirmation in several steps, so give cases enough time, or tell the agent to act in one step.
+- **Rovo asks a person to confirm agent write actions.** An agent session waits in "Needs input" until someone chooses *Confirm selected*. A pre-approval `userPrompt` doesn't skip this; we tested it. Unattended direct-trigger runs therefore end as `awaiting_confirmation`. Agent Canary reports that as its own class, not a pass, and never files a regression bug for it. Agents can ask for confirmation in several steps, so give cases enough time, or tell the agent to act in one step.
 - **The trigger must run as a user.** Bulk invoke as the app returns `SESSION_NOT_STARTED`. Scheduled runs use offline impersonation of the person who turned on the schedule.
 - **The bulk invoke and agent session APIs are experimental.** `POST /agents/sessions/search` returned 404 on our sites, so the runner detects sessions from the changelog `AgentSession` entry instead.
-- **Path B** (an Automation rule that runs the agent) is the likely way to run unattended. Automation's **Use agent** step has a **"Let this agent take actions"** option ("Allows the agent to use tools that create, edit, or delete"), and the agent runs with the rule owner's permissions. The rule template is in [docs/path-b-automation-rule.md](docs/path-b-automation-rule.md). A rule hasn't been turned on and run live yet.
+- **Path B (Automation) runs unattended.** With **"Let this agent take actions"** on, an Automation **Use agent** step applied the agent's changes with no confirmation (verified on CANARY-19). Suites have a **Trigger through Automation** toggle: fixtures get the label `canary:run` and the project's rule runs the agent. Setup: [docs/path-b-automation-rule.md](docs/path-b-automation-rule.md). A full suite run in this mode has not been verified end to end yet.
+- **Scheduled runs work** through offline impersonation. The hourly check started agent sessions on CANARY-15/16/17 as the scheduling user. With the direct trigger those sessions still wait for confirmation.
 - **Teamwork Graph owner lookup** needs a persisted query key in the `TWG_OWNER_QUERY_KEY` variable. Without it, the lookup falls back to component lead and then project lead.
 - **The MCP endpoint** is Preview, needs an admin to enable external MCP access, and hasn't been tested from an external client. The same handlers were verified through Rovo Chat.
 - **Cost.** Agent runs use your site's Rovo credits. Agent Canary itself calls no LLM.

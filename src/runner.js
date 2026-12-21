@@ -13,6 +13,7 @@ const runnerQueue = new Queue({ key: 'canary-runner' });
 const POLL_EVERY_S = 30;
 const MAX_CASES_PER_RUN = 20; // keeps startRun inside the 25s resolver limit
 const BATCH = 50; // bulk invoke accepts 1-50 invocations
+export const AUTOMATION_LABEL = 'canary:run';
 
 // Strip the raw fields blob before storing a snapshot.
 const lean = ({ fields, ...rest }) => rest;
@@ -26,10 +27,13 @@ export async function startRun({ suiteId, trigger = 'manual', as = 'user' }) {
 
   const runId = await db.createRun(suiteId, trigger);
   const since = new Date(Date.now() - 5000).toISOString();
+  const mode = suite.trigger_mode === 'automation' ? 'automation' : 'invoke';
 
-  // Fixtures in parallel, asApp.
+  // Fixtures in parallel, asApp. In automation mode the canary:run label is what the
+  // project's Automation rule ("Use agent", take actions on) reacts to.
   const fixtures = await Promise.all(cases.map(async (c) => {
-    const r = await createIssue('app', suite.owner_project, c.fixture);
+    const fx = mode === 'automation' ? { ...c.fixture, labels: [...(c.fixture.labels || []), AUTOMATION_LABEL] } : c.fixture;
+    const r = await createIssue('app', suite.owner_project, fx);
     if (!r.ok) return { c, error: r };
     const got = await getIssue('app', r.body.key);
     return { c, key: r.body.key, id: r.body.id, base: got.ok ? lean(normalise(got.body, { since })) : null };
@@ -40,8 +44,19 @@ export async function startRun({ suiteId, trigger = 'manual', as = 'user' }) {
     await db.putResult(runId, f.c.id, { pass: false, failureClass: FAILURE.FIXTURE_FAILED, actual: f.error });
   }
 
-  // Trigger, asUser, in batches.
   const ok = fixtures.filter((x) => !x.error);
+  if (mode === 'automation') {
+    for (const f of ok) {
+      await db.putRunCase({
+        runId, caseId: f.c.id, issueKey: f.key, issueId: f.id, state: 'waiting', invokedAt: since,
+        deadlineMs: Date.now() + (f.c.timeout_s || 300) * 1000, base: f.base, invoke: { mode: 'automation', label: AUTOMATION_LABEL },
+      });
+    }
+    await runnerQueue.push({ body: { runId }, delayInSeconds: POLL_EVERY_S });
+    return { runId, mode, cases: cases.length, fixtures: fixtures.map((f) => f.key || null) };
+  }
+
+  // Path A: trigger as the user, in batches.
   for (let i = 0; i < ok.length; i += BATCH) {
     const chunk = ok.slice(i, i + BATCH);
     const res = await bulkInvoke(as, chunk.map((f) => ({ agentId: suite.agent_id, issueId: f.id, userPrompt: f.c.fixture.userPrompt })));
@@ -60,13 +75,15 @@ export async function startRun({ suiteId, trigger = 'manual', as = 'user' }) {
   }
 
   await runnerQueue.push({ body: { runId }, delayInSeconds: POLL_EVERY_S });
-  return { runId, cases: cases.length, fixtures: fixtures.map((f) => f.key || null) };
+  return { runId, mode, cases: cases.length, fixtures: fixtures.map((f) => f.key || null) };
 }
 
 export async function pollRun({ runId }) {
   const run = await db.getRun(runId);
   if (!run || run.status !== 'running') return { skipped: true };
   const cases = new Map((await db.listCases(run.suite_id)).map((c) => [c.id, c]));
+  const suite = await db.getSuite(run.suite_id);
+  const mode = suite?.trigger_mode === 'automation' ? 'automation' : 'invoke';
   const rcs = await db.listRunCases(runId);
   const now = Date.now();
 
@@ -75,7 +92,7 @@ export async function pollRun({ runId }) {
     const got = await getIssue('app', rc.issue_key);
     if (!got.ok) continue; // transient; try again next poll
     const snap = normalise(got.body, { since: rc.invoked_at });
-    const verdict = classify({ snap, base: rc.base, assertions: c.assertions, deadlinePassed: now > rc.deadline_ms });
+    const verdict = classify({ snap, base: rc.base, assertions: c.assertions, deadlinePassed: now > rc.deadline_ms, mode });
     if (!verdict.done) continue;
 
     const current = { pass: verdict.pass, failureClass: verdict.failureClass ?? null, evaluation: verdict.evaluation };

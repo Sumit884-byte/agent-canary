@@ -82,7 +82,7 @@ export const setBaseline = (caseId, result) => run(
 
 // ---- Phase 2: editing, scheduling, health, bugs ----
 export async function updateSuite(id, patch) {
-  const cols = { name: 'name', agentId: 'agent_id', ownerProject: 'owner_project', schedule: 'schedule', runAs: 'run_as', component: 'component' };
+  const cols = { name: 'name', agentId: 'agent_id', ownerProject: 'owner_project', schedule: 'schedule', runAs: 'run_as', component: 'component', triggerMode: 'trigger_mode' };
   const sets = []; const vals = [];
   for (const [k, col] of Object.entries(cols)) if (patch[k] !== undefined) { sets.push(`${col} = ?`); vals.push(patch[k]); }
   if (!sets.length) return;

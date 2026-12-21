@@ -39,5 +39,5 @@ One page shows last run, pass rate, regressions and overdue daily suites for all
 5. Suite page: cases, Run now, Run daily.
 
 ## Listing caveats to state
-- Rovo asks a person to confirm agent write actions. Runs report `waiting for confirmation` when nobody confirms.
+- With the direct trigger, Rovo asks a person to confirm agent write actions. Runs report `waiting for confirmation` when nobody confirms. For unattended runs, turn on "Trigger through Automation" and add the Automation rule described in the setup guide.
 - Uses Jira's experimental agent invoke API.

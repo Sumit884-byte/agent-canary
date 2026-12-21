@@ -129,3 +129,22 @@ test('diffBaseline flags pass→fail flips', () => {
   assert.equal(diffBaseline(good, good), null);
   assert.equal(diffBaseline(null, bad), null);
 });
+
+test('diffBaseline: awaiting_confirmation is not a regression', () => {
+  const good = { pass: true, evaluation: evaluate(normalise(issue(), { since: T0 }), triageAssertions, base) };
+  const idle = { pass: false, failureClass: FAILURE.AWAITING_CONFIRMATION, evaluation: { results: [] } };
+  assert.equal(diffBaseline(good, idle), null);
+});
+
+test('classify automation mode: no session entry needed, idle = no_session, acted wrong = wrong_result', () => {
+  const acted = normalise(issue({ histories: [
+    { created: '2026-12-21T15:05:00.000-0500', items: [{ field: 'priority', fromString: 'Critical', toString: 'High' }] },
+    { created: '2026-12-21T15:05:01.000-0500', items: [{ field: 'labels', fromString: '', toString: 'browser-specific triaged' }] },
+  ] }), { since: T0 });
+  assert.equal(acted.sessionStarted, false);
+  assert.equal(classify({ snap: acted, base, assertions: triageAssertions, deadlinePassed: false, mode: 'automation' }).pass, true);
+  const idle = normalise(issue({ fields: { priority: { name: 'Critical' }, labels: [], comment: { comments: [] } }, histories: [] }), { since: T0 });
+  assert.equal(classify({ snap: idle, base, assertions: triageAssertions, deadlinePassed: true, mode: 'automation' }).failureClass, FAILURE.NO_SESSION);
+  const wrong = normalise(issue({ fields: { priority: { name: 'Low' } } }), { since: T0 });
+  assert.equal(classify({ snap: wrong, base, assertions: triageAssertions, deadlinePassed: true, mode: 'automation' }).failureClass, FAILURE.WRONG_RESULT);
+});

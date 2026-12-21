@@ -58,4 +58,7 @@ export const MIGRATIONS = [
     run_id VARCHAR(36) NOT NULL,
     created DATETIME NOT NULL
   )`],
+  // 'invoke' = Path A bulk invoke (needs a person to confirm write actions);
+  // 'automation' = Path B: fixture gets label canary:run and an Automation "Use agent" rule acts unattended.
+  ['v010_trigger_mode', `ALTER TABLE suites ADD COLUMN trigger_mode VARCHAR(16) NOT NULL DEFAULT 'invoke'`],
 ];

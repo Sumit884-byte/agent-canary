@@ -1,23 +1,23 @@
-# Path B: Automation rule template (fallback trigger)
+# Path B: Automation trigger (unattended runs)
 
-Use this when Path A (`POST /rest/api/3/agents/bulk/invoke/batch`) is rejected for the app or user. Agent Canary adds the label `canary:run` to a fixture work item, and this rule hands the item to the agent.
+Turn on **Trigger through Automation (unattended)** on a suite. Agent Canary then creates each fixture with the extra label `canary:run` and does not call bulk invoke. An Automation rule in the sandbox project hands the new work item to the agent. Rovo does not ask anyone to confirm actions taken this way, so scheduled runs complete without a person.
 
-Create one rule per agent under test: **Project settings → Automation → Create rule**.
+Create one rule per agent under test: **Project settings → Automation → Create rule** (or start from the template "Use Rovo Agent to triage bugs in Jira").
 
 | Step | Setting |
 |---|---|
-| Trigger | **Field value changed** → Labels. Change type: *Value added* |
-| Condition | **JQL condition**: `labels = "canary:run"` |
-| Action | **Use agent** (Rovo) → *More options → Switch agent* to the agent under test. Prompt: `Process this work item as you normally would: {{issue.key}}`. Keep **Let this agent take actions** on (default in the Rovo triage template); the agent uses the rule owner's permissions. |
-| Action | **Edit work item fields** → Labels: remove `canary:run` (so the next run can re-add it) |
-| Rule details | Name: `Agent Canary · <agent name>`. Actor: *Automation for Jira* |
+| Trigger | **Work item created** |
+| Condition | **Work item fields condition**: Labels contains `canary:run` |
+| Action | **Use agent** (Rovo) → *More options → Switch agent* to the agent under test. Prompt: `Process this work item as you normally would: {{issue.key}}`. Keep **Let this agent take actions** on. The agent uses the rule owner's permissions. |
+| Rule details | Name: `Agent Canary · <agent name>`. Scope: the sandbox project only. |
 
-Notes:
-- The rule must be scoped to the sandbox project only.
-- The Rovo action docs say agents triggered from Automation will not run actions with the `CREATE`, `UPDATE`, `DELETE` or `TRIGGER` verbs. Agent Canary records this as `surface_bug` when the same case passes on Path A or in chat.
-- Agent Canary reads the result back the same way as Path A: comments, changelog and `POST /rest/api/3/agents/sessions/search`.
+Delete the template's "Add comment `{{agentResponse}}`" step if present. Otherwise every fixture gets an extra comment, and that breaks `comment_count` checks.
 
-## Observed 2026-12-22 (demo site)
-- The Automation template "Use Rovo Agent to triage bugs in Jira" is built as: Work item created → If issue type equals Bug → Use agent (Bug Report Assistant, prompt) → Add comment `{{agentResponse}}`.
-- The Use agent step has the toggle **Let this agent take actions** ("Allows the agent to use tools that create, edit, or delete"), on by default, with the note "This agent will use <owner>'s permissions".
-- Changes made in the flow builder only persist once the flow is turned on. Turning a rule on wasn't done in this session; it needs the site owner's go-ahead.
+How results are read: the same changelog and comment read-back as Path A. Automation leaves no `AgentSession` changelog entry, so in this mode "no session" means *the agent changed nothing before the time limit* (the rule didn't fire, or the agent did nothing).
+
+## Verified 2026-12-22 (demo site one-atlas-h4f3i)
+- The rule was set up as: Work item created → issue type equals Bug → Use agent (Bug Triage Bot, take actions on). The comment step was deleted.
+- The rule was turned on and Bug **CANARY-19** was created. With no one confirming, the agent set priority High, added labels `triaged` and `browser-specific`, and posted a triage comment.
+- The rule was then turned off again.
+- Changes in the flow builder only persist once the flow is turned on.
+- Not yet run end to end: a full suite run in automation mode with the `canary:run` condition. The code path is deployed; the rule condition above has not been switched from "issue type = Bug" to the label.

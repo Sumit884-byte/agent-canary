@@ -145,11 +145,15 @@ export const FAILURE = {
 
 // Decide a case's state at poll time.
 // Returns { done, pass, failureClass?, evaluation }.
-export function classify({ snap, base, assertions, deadlinePassed }) {
+// mode 'automation' (Path B): Automation's Use agent step leaves no AgentSession changelog entry,
+// so "nothing happened" is reported as no_session (no agent activity) rather than awaiting_confirmation.
+export function classify({ snap, base, assertions, deadlinePassed, mode = 'invoke' }) {
   const evaluation = evaluate(snap, assertions, base);
   const agentActed = snap.changes.length > 0 || snap.comments.length > 0;
   if (evaluation.pass && agentActed) return { done: true, pass: true, evaluation };
   if (!deadlinePassed) return { done: false, evaluation };
+  if (mode === 'automation' && !agentActed) return { done: true, pass: false, failureClass: FAILURE.NO_SESSION, evaluation };
+  if (mode === 'automation') return { done: true, pass: false, failureClass: FAILURE.WRONG_RESULT, evaluation };
   if (!snap.sessionStarted) return { done: true, pass: false, failureClass: FAILURE.NO_SESSION, evaluation };
   if (!agentActed) return { done: true, pass: false, failureClass: FAILURE.AWAITING_CONFIRMATION, evaluation };
   return { done: true, pass: false, failureClass: FAILURE.WRONG_RESULT, evaluation };
@@ -166,6 +170,8 @@ export function diffBaseline(baseline, current) {
     const b = baseline.evaluation?.results?.[i];
     if (b && b.pass && !r.pass) flipped.push({ index: i, type: r.type, field: r.field, expected: r.expected, before: b.actual, now: r.actual });
   });
+  // An unconfirmed session says nothing about the agent's behaviour: report it, but don't call it a regression.
+  if (current.failureClass === FAILURE.AWAITING_CONFIRMATION) return null;
   const regressed = !!baseline.pass && !current.pass;
   if (!regressed && flipped.length === 0) return null;
   return { regressed, baselinePass: !!baseline.pass, nowPass: !!current.pass, failureClass: current.failureClass ?? null, flipped };

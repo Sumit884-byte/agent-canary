@@ -105,7 +105,7 @@ function RunDetail({ runId, back }) {
       )}
       {run.summary?.byClass?.awaiting_confirmation > 0 && (
         <SectionMessage appearance="warning">
-          <Text>Rovo holds agent write actions until a person confirms them. Open the fixture, review the agent session and choose "Confirm selected", then run again.</Text>
+          <Text>Rovo holds agent write actions until a person confirms them. Open the fixture, review the agent session and choose "Confirm selected", or switch the suite to "Trigger through Automation" for unattended runs.</Text>
         </SectionMessage>
       )}
       {(run.summary?.bugs || []).filter((b) => b.issueKey).map((b) => (
@@ -203,6 +203,7 @@ function SuiteDetail({ suiteId, back, openRun }) {
     const res = await call('startRun', { suiteId });
     if (res?.runId) openRun(res.runId);
   };
+  const toggleMode = async () => { await call('updateSuite', { suiteId, patch: { triggerMode: suite.trigger_mode === 'automation' ? 'invoke' : 'automation' } }); load(); };
   const toggleDaily = async () => { await call('updateSuite', { suiteId, patch: { schedule: suite.schedule === 'daily' ? 'off' : 'daily' } }); load(); };
   return (
     <Stack space="space.200">
@@ -218,7 +219,20 @@ function SuiteDetail({ suiteId, back, openRun }) {
           <Toggle id="daily" isChecked={suite.schedule === 'daily'} onChange={toggleDaily} />
           <Label labelFor="daily">Run daily (as you)</Label>
         </Inline>
+        <Inline space="space.050" alignBlock="center">
+          <Toggle id="automation" isChecked={suite.trigger_mode === 'automation'} onChange={toggleMode} />
+          <Label labelFor="automation">Trigger through Automation (unattended)</Label>
+        </Inline>
       </Inline>
+      {suite.trigger_mode === 'automation' ? (
+        <SectionMessage appearance="information">
+          <Text>Fixtures get the label canary:run. In project {suite.owner_project}, an Automation rule must run this agent on new work items with that label, with "Let this agent take actions" on. Agent actions then apply without anyone confirming them.</Text>
+        </SectionMessage>
+      ) : (
+        <SectionMessage appearance="warning">
+          <Text>Direct trigger: Rovo asks a person to confirm the agent's write actions on each fixture. For unattended or daily runs, turn on "Trigger through Automation".</Text>
+        </SectionMessage>
+      )}
 
       <Heading as="h4">Cases ({cases.length})</Heading>
       {editing ? (
