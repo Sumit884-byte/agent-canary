@@ -1,20 +1,16 @@
 app:
-  # Replaced by `forge register` (needs a logged-in Forge CLI).
-  id: ari:cloud:ecosystem::app/REPLACE-WITH-forge-register
+  id: ari:cloud:ecosystem::app/5c71164d-cbc3-43ef-8673-49f1744755f1
   runtime:
     name: nodejs24.x
     memoryMB: 512
-  # "Runs on Atlassian": no permissions.external block, so no egress.
-
 permissions:
   scopes:
-    - read:jira-work        # issues, comments, changelog, agent sessions search
-    - write:jira-work       # fixture issues, bulk agent invoke, regression bugs
+    - read:jira-work # issues, comments, changelog, agent sessions search
+    - write:jira-work # fixture issues, bulk agent invoke, regression bugs
     - read:jira-user
     - manage:jira-configuration
-    - read:graph:jira       # Teamwork Graph (asUser only)
     - read:confluence-content.summary
-    - write:confluence-content  # knowledge-gap stubs (Phase 3)
+    - write:confluence-content # knowledge-gap stubs (Phase 3)
     - storage:app
 
 modules:
@@ -43,7 +39,8 @@ modules:
       name: Draft test cases
       function: coachActions
       actionVerb: CREATE
-      description: Draft Agent Canary test cases for an agent from a plain description. Only saves after the user confirms.
+      description: Draft Agent Canary test cases for an agent from a plain
+        description. Only saves after the user confirms.
       inputs:
         agent:
           title: Agent
@@ -64,7 +61,8 @@ modules:
       name: Explain run
       function: coachActions
       actionVerb: GET
-      description: Explain the expected vs actual diff and failure class of an Agent Canary run.
+      description: Explain the expected vs actual diff and failure class of an Agent
+        Canary run.
       inputs:
         runId:
           title: Run ID

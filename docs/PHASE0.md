@@ -36,3 +36,13 @@ Template: [path-b-automation-rule.md](path-b-automation-rule.md). Rules are crea
 - ✅ Sandbox project `CANARY` (id 10001, company-managed Kanban) created, with test item `CANARY-1`. Issue types include `Bug`, for regression bugs.
 - ❌ Rovo is not on: it isn't in the site's app list, and `/rovo` is a dead link.
 - ❌ `POST /rest/api/3/agents/sessions/search` returns **404**. Likely cause: Rovo / Agents in Jira not enabled yet, or the experimental endpoint hasn't rolled out to this site. Re-test once Rovo is on.
+
+## Site checks: sumit-canary.atlassian.net (2026-12-21), the current dev site
+sumit0 can't get Rovo: activating it fails with "RelatedEntitlements are in multiple different invoice groups", which only Atlassian support can fix. So the dev site moved to sumit-canary.
+- ✅ Forge app registered (`5c71164d-cbc3-43ef-8673-49f1744755f1`), deployed to development and installed in Jira and Confluence. Eligible for **Runs on Atlassian**.
+- ✅ Forge SQL migrations v001–v005 applied.
+- ✅ **Read-back works from Forge asApp**: issue, status, labels, comments and changelog for `CANARY-1`.
+- 🟡 **Path A from Forge asApp is accepted (no 401/403)**, but returns `500 {"errorMessages":["Rovo workspace ARI not available"]}`. Rovo is entitled (the "Rovo: Free" plan, and the admin page says "Rovo features are available for all apps"), but no Rovo workspace has been provisioned. Rovo Chat redirects to the marketing page, and the Studio agents page is empty.
+- ❌ `POST /rest/api/3/agents/sessions/search` → 404, even for a real work item. Don't depend on it: completion is detected from comments and the changelog.
+- ⚠ `read:graph:jira` is a **restricted scope** for this app ("not allowed for app"); deploying with it fails. It's removed for now. The Teamwork Graph bonus needs Atlassian to allowlist the app; until then, owner lookup falls back to the component lead or page owner.
+- Bug fixed: `"type": "module"` in package.json broke Forge's webpack interop (`out_namespaceObject is not a constructor` at `new Queue`).

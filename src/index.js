@@ -8,10 +8,25 @@ const migrationQueue = new Queue({ key: 'canary-migrations' });
 
 // ---------- Global page resolver ----------
 const r = new Resolver();
-r.define('probeInvoke', ({ payload }) => probeInvoke(payload));
+r.define('probeInvoke', async ({ payload }) => {
+  console.log('probeInvoke start', JSON.stringify({ ...payload, agentId: payload.agentId ? '<set>' : '' }));
+  try {
+    const out = await probeInvoke(payload);
+    console.log('probeInvoke result', JSON.stringify(out).slice(0, 3000));
+    return out;
+  } catch (e) {
+    console.error('probeInvoke failed', e);
+    return { error: String(e) };
+  }
+});
 r.define('probeReadBack', ({ payload }) => probeReadBack(payload));
 r.define('migrationStatus', async () => {
   const done = await migrationRunner.list();
+  // Self-heal: if the install trigger never ran the migrations, queue them now.
+  if (done.length < MIGRATIONS.length) {
+    await migrationQueue.push({ body: { reason: 'requested-from-ui' } });
+    return { queued: true, applied: done.map((m) => m.name), expected: MIGRATIONS.length };
+  }
   return done.map((m) => ({ name: m.name, migratedAt: m.migratedAt }));
 });
 export const resolver = r.getDefinitions();
