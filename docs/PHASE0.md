@@ -30,3 +30,9 @@ Template: [path-b-automation-rule.md](path-b-automation-rule.md). Rules are crea
 1. Forge CLI is not logged in, and its first-run prompts need a real terminal. Run `npx forge login`, then `npx forge register`.
 2. Dev site: confirm Rovo and Agents in Jira are on, and create a Studio agent with the **Work item** surface toggle on.
 3. JRACLOUD-99042 reproduction needs the site: a workflow-transition Automation rule using the agent, compared with the same request from Rovo Chat.
+
+## Site checks: sumit0.atlassian.net (2026-12-21, as the signed-in admin in a browser)
+- ✅ Jira admin; Bulk change permission granted (needed for Path A).
+- ✅ Sandbox project `CANARY` (id 10001, company-managed Kanban) created, with test item `CANARY-1`. Issue types include `Bug`, for regression bugs.
+- ❌ Rovo is not on: it isn't in the site's app list, and `/rovo` is a dead link.
+- ❌ `POST /rest/api/3/agents/sessions/search` returns **404**. Likely cause: Rovo / Agents in Jira not enabled yet, or the experimental endpoint hasn't rolled out to this site. Re-test once Rovo is on.
