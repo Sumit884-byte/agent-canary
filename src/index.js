@@ -1,7 +1,6 @@
 import Resolver from '@forge/resolver';
 import { Queue } from '@forge/events';
 import { migrationRunner } from '@forge/sql';
-import { probeInvoke, probeReadBack } from './probe';
 import { MIGRATIONS } from './schema';
 import { startRun, pollRun, runReport, runDueSuites, agentHealth } from './runner';
 import { validateAssertion, ASSERTION_TYPES } from './assertions';
@@ -13,18 +12,6 @@ const migrationQueue = new Queue({ key: 'canary-migrations' });
 
 // ---------- Global page resolver ----------
 const r = new Resolver();
-r.define('probeInvoke', async ({ payload }) => {
-  console.log('probeInvoke start', JSON.stringify({ ...payload, agentId: payload.agentId ? '<set>' : '' }));
-  try {
-    const out = await probeInvoke(payload);
-    console.log('probeInvoke result', JSON.stringify(out).slice(0, 3000));
-    return out;
-  } catch (e) {
-    console.error('probeInvoke failed', e);
-    return { error: String(e) };
-  }
-});
-r.define('probeReadBack', ({ payload }) => probeReadBack(payload));
 r.define('migrationStatus', async () => {
   const done = await migrationRunner.list();
   // Self-heal: if the install trigger never ran the migrations, queue them now.

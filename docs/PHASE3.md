@@ -27,3 +27,6 @@ Order: Teamwork Graph (asUser only, Preview) → component lead → project lead
 - In Rovo Chat, "@Canary Coach explain Agent Canary run 92dc2879…": Coach called explain-run. It reported the regression (Chrome checkout: priority expected High, actual Medium) and the other failures, suggested a fix to the priority rule, and offered a knowledge-gap page.
 - "…create a knowledge-gap page … in Confluence space ENGS": Rovo asked for confirmation, then the action created page 2949121, "Knowledge gap (stub): Bug Triage Bot · regression (2026-12-21, 92dc2879)".
 - "list my Agent Canary suites and show agent health": list-suites and get-agent-health returned 1 suite, regressed, 0/3, 0% pass rate.
+
+## Fix verified (run d034d862)
+Restored the agent's rule (Studio v5, plus "Do all three in a single step") and ran the suite again: **3/3 passed**. Each agent session asked for confirmation once, instead of in several steps.
