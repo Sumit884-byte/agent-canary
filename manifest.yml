@@ -20,8 +20,8 @@ permissions:
       allowImpersonation: true
     read:jira-user: {}
     manage:jira-configuration: {}
-    read:confluence-content.summary: {}
-    write:confluence-content: {} # knowledge-gap stubs
+    read:space:confluence: {} # knowledge-gap stubs: find the space
+    write:page:confluence: {} # knowledge-gap stubs: create a page (Confluence v2)
     storage:app: {}
     # Teamwork Graph owner lookup (asUser only, Preview). Missing grants return empty results.
     read:graph:project:jira: {}
@@ -47,25 +47,45 @@ modules:
       actions:
         - draft-test-cases
         - explain-run
+        - create-knowledge-stub
+        - list-suites
+        - run-suite
+        - get-run
+        - get-agent-health
 
   action:
     - key: draft-test-cases
       name: Draft test cases
-      function: coachActions
+      function: coachDraft
       actionVerb: CREATE
-      description: Draft Agent Canary test cases for an agent from a plain
-        description. Only saves after the user confirms.
+      description: Validate drafted Agent Canary test cases and, after the user confirms, save
+        them to a suite. Call first without casesJson to get the allowed check types.
       inputs:
         agent:
           title: Agent
           type: string
-          required: true
-          description: Name or ID of the Rovo agent under test
+          required: false
+          description: Rovo agent ID under test (needed when creating a new suite)
         description:
           title: Description
           type: string
-          required: true
+          required: false
           description: What the agent is supposed to do to a work item
+        casesJson:
+          title: Cases JSON
+          type: string
+          required: false
+          description: 'JSON array of cases: [{"fixture": {"name", "summary", "description"}, "assertions": [{"type": ...}]}]'
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Sandbox project key for fixtures (needed when creating a new suite)
+        suiteId:
+          title: Suite ID
+          type: string
+          required: false
+          description: Existing suite to add the cases to
         confirmed:
           title: Confirmed
           type: boolean
@@ -73,19 +93,36 @@ modules:
           description: Set to true only after the user has approved the drafted cases
     - key: explain-run
       name: Explain run
-      function: coachActions
+      function: coachExplain
       actionVerb: GET
-      description: Explain the expected vs actual diff and failure class of an Agent
-        Canary run.
+      description: Explain the expected vs actual differences, failure classes and regressions
+        of an Agent Canary run.
       inputs:
         runId:
           title: Run ID
           type: string
           required: true
           description: The Agent Canary run ID
+    - key: create-knowledge-stub
+      name: Create knowledge-gap page
+      function: coachStub
+      actionVerb: CREATE
+      description: Create a Confluence stub page listing the checks an agent got wrong in a
+        run, for the agent owner to fill in the missing knowledge.
+      inputs:
+        runId:
+          title: Run ID
+          type: string
+          required: true
+          description: The Agent Canary run ID
+        spaceKey:
+          title: Space key
+          type: string
+          required: true
+          description: Confluence space key for the draft page
     - key: list-suites
       name: List suites
-      function: mcpTools
+      function: mcpListSuites
       actionVerb: GET
       description: List Agent Canary suites.
       inputs:
@@ -96,9 +133,10 @@ modules:
           description: Optional owner project key filter
     - key: run-suite
       name: Run suite
-      function: mcpTools
+      function: mcpRunSuite
       actionVerb: TRIGGER
-      description: Start an Agent Canary suite run. Returns a run ID to poll with get-run.
+      description: Start an Agent Canary suite run as the calling user. Returns a run ID to poll
+        with get-run.
       inputs:
         suiteId:
           title: Suite ID
@@ -107,9 +145,9 @@ modules:
           description: The suite to run
     - key: get-run
       name: Get run
-      function: mcpTools
+      function: mcpGetRun
       actionVerb: GET
-      description: Get status and per-case results of an Agent Canary run.
+      description: Get status and per-case results (expected vs actual) of an Agent Canary run.
       inputs:
         runId:
           title: Run ID
@@ -118,9 +156,9 @@ modules:
           description: The run ID
     - key: get-agent-health
       name: Get agent health
-      function: mcpTools
+      function: mcpHealth
       actionVerb: GET
-      description: Last run, pass rate, overdue and regressed status per agent.
+      description: Last run, pass rate, overdue and regressed status per suite and agent.
       inputs:
         agentId:
           title: Agent ID
@@ -164,10 +202,20 @@ modules:
   function:
     - key: resolver
       handler: index.resolver
-    - key: coachActions
-      handler: index.coachActions
-    - key: mcpTools
-      handler: index.mcpTools
+    - key: coachDraft
+      handler: index.coachDraft
+    - key: coachExplain
+      handler: index.coachExplain
+    - key: coachStub
+      handler: index.coachStub
+    - key: mcpListSuites
+      handler: index.mcpListSuites
+    - key: mcpRunSuite
+      handler: index.mcpRunSuite
+    - key: mcpGetRun
+      handler: index.mcpGetRun
+    - key: mcpHealth
+      handler: index.mcpHealth
     - key: nightly
       handler: index.nightly
     - key: runnerStep

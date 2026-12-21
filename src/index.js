@@ -7,6 +7,7 @@ import { startRun, pollRun, runReport, runDueSuites, agentHealth } from './runne
 import { validateAssertion, ASSERTION_TYPES } from './assertions';
 import { seedDemoSuite } from './demo';
 import * as db from './db';
+import * as A from './actions';
 
 const migrationQueue = new Queue({ key: 'canary-migrations' });
 
@@ -101,7 +102,15 @@ export async function nightly() {
   return out;
 }
 
-// ---------- Not implemented until later phases ----------
-const notYet = (phase) => async () => ({ error: `Not implemented yet (${phase}).` });
-export const coachActions = notYet('Phase 3 Canary Coach');
-export const mcpTools = notYet('Phase 3 MCP tools');
+// ---------- Rovo actions ----------
+// Rovo actions (Canary Coach) and MCP tools. Errors come back as data so the agent can explain them.
+const action = (name, fn) => async (payload, context) => {
+  try { const out = await fn(payload || {}, context); console.log(name, JSON.stringify(out).slice(0, 500)); return out; } catch (e) { console.error(name, e); return { error: String(e?.message || e) }; }
+};
+export const coachDraft = action('coachDraft', A.draftTestCases);
+export const coachExplain = action('coachExplain', A.explainRun);
+export const coachStub = action('coachStub', A.createKnowledgeStub);
+export const mcpListSuites = action('mcpListSuites', A.listSuitesTool);
+export const mcpRunSuite = action('mcpRunSuite', A.runSuiteTool);
+export const mcpGetRun = action('mcpGetRun', A.getRunTool);
+export const mcpHealth = action('mcpHealth', A.getAgentHealthTool);
