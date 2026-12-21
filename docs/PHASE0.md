@@ -46,3 +46,15 @@ sumit0 can't get Rovo: activating it fails with "RelatedEntitlements are in mult
 - ❌ `POST /rest/api/3/agents/sessions/search` → 404, even for a real work item. Don't depend on it: completion is detected from comments and the changelog.
 - ⚠ `read:graph:jira` is a **restricted scope** for this app ("not allowed for app"); deploying with it fails. It's removed for now. The Teamwork Graph bonus needs Atlassian to allowlist the app; until then, owner lookup falls back to the component lead or page owner.
 - Bug fixed: `"type": "module"` in package.json broke Forge's webpack interop (`out_namespaceObject is not a constructor` at `new Queue`).
+
+## Rovo working: Forge demo site one-atlas-h4f3i.atlassian.net (2026-12-22)
+sumit-canary never got a Rovo workspace. Switching its Rovo plan to Standard Beta ($0) didn't help, and the Teamwork Collection trial errored. Free developer sites don't get Rovo; other Codegeist entrants report the same on the developer community forum. Fix: `forge site provision`, which creates a demo site with enterprise Jira, Confluence, JSM and Rovo, valid until 2027-03-21.
+
+- App installed (development env) in Jira and Confluence. Project CANARY (id 10201). Fixtures CANARY-1 (66400) and CANARY-2 (66401).
+- Studio agent **Bug Triage Bot**, id `9ee39fd6-2ffe-4fa8-acc1-3391125699ef`. Tools: Comment on work item, Update labels, Update priority, Update work item. Surfaces: Work items on. Published v1.
+- ✅ **Path A asUser (browser session):** `200 success:true, result STARTED, conversationId`. The changelog gets an `AgentSession` entry: "session <conversationId> started".
+- ✅ **Path A asUser from a Forge resolver:** `STARTED`. Same body shape as the OpenAPI spec.
+- ❌ **Path A asApp from Forge:** `200 success:false`, result `FAILED`, error `{type: SESSION_NOT_STARTED, statusCode: 500}`. So the trigger must run as a user. Scheduled runs need `api.asUser(accountId)` with offline impersonation, or Path B.
+- ⚠️ **Write actions wait for a human.** The session goes to "Needs input" and shows the planned tool calls with "Confirm selected". Nothing changes in Jira until someone confirms. Unconfirmed runs have to be reported as their own failure class ("waiting for confirmation"), not as a pass or fail. This needs a workaround or must be documented for unattended runs.
+- ✅ **Deterministic read-back after confirming:** priority Critical→High, labels `+browser-specific +triaged`, and a comment starting "Triage:". All appear in the changelog, which the runner's assertions can check.
+- ❌ `POST /agents/sessions/search` still returns 404 on this site, so session state can't be polled. Use the changelog `AgentSession` entry plus the field changes instead.

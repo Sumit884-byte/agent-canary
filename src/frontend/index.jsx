@@ -8,7 +8,7 @@ import { invoke } from '@forge/bridge';
 const App = () => {
   const [issueKey, setIssueKey] = useState('');
   const [agentId, setAgentId] = useState('');
-  const [as, setAs] = useState({ label: 'asApp', value: 'app' });
+  const [as, setAs] = useState({ label: 'asUser', value: 'user' });
   const [path, setPath] = useState({ label: 'Path A: bulk invoke (experimental)', value: 'A' });
   const [out, setOut] = useState(null);
   const [busy, setBusy] = useState(false);
