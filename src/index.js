@@ -3,7 +3,8 @@ import { Queue } from '@forge/events';
 import { migrationRunner } from '@forge/sql';
 import { probeInvoke, probeReadBack } from './probe';
 import { MIGRATIONS } from './schema';
-import { startRun, pollRun, runReport } from './runner';
+import { startRun, pollRun, runReport, runDueSuites, agentHealth } from './runner';
+import { validateAssertion, ASSERTION_TYPES } from './assertions';
 import { seedDemoSuite } from './demo';
 import * as db from './db';
 
@@ -41,6 +42,32 @@ safe('listRuns', ({ payload }) => db.listRuns(payload.suiteId));
 // User context: the agent trigger runs asUser (asApp gives SESSION_NOT_STARTED).
 safe('startRun', ({ payload }) => startRun({ suiteId: payload.suiteId, trigger: 'manual', as: 'user' }));
 safe('runReport', ({ payload }) => runReport(payload.runId));
+safe('health', () => agentHealth());
+safe('getSuite', async ({ payload }) => ({ suite: await db.getSuite(payload.suiteId), cases: await db.listCases(payload.suiteId) }));
+safe('createSuite', async ({ payload }) => ({ suiteId: await db.createSuite(payload) }));
+safe('updateSuite', async ({ payload, context }) => {
+  const patch = { ...payload.patch };
+  // Turning on the daily schedule records who it runs as: the trigger needs a real user.
+  if (patch.schedule === 'daily') patch.runAs = context.accountId;
+  await db.updateSuite(payload.suiteId, patch);
+  return { ok: true, runAs: patch.runAs };
+});
+safe('deleteSuite', async ({ payload }) => { await db.deleteSuite(payload.suiteId); return { ok: true }; });
+const checkCase = (c) => {
+  if (!c.fixture?.summary) return 'fixture.summary is required';
+  if (!Array.isArray(c.assertions) || !c.assertions.length) return 'at least one check is required';
+  for (const a of c.assertions) { const e = validateAssertion(a); if (e) return e; }
+  return null;
+};
+safe('saveCase', async ({ payload }) => {
+  const err = checkCase(payload);
+  if (err) return { error: err };
+  if (payload.caseId) { await db.updateCase(payload.caseId, { fixture: payload.fixture, assertions: payload.assertions, timeoutS: payload.timeoutS || 300 }); return { caseId: payload.caseId }; }
+  return { caseId: await db.addCase(payload.suiteId, { fixture: payload.fixture, assertions: payload.assertions, timeoutS: payload.timeoutS || 300 }) };
+});
+safe('deleteCase', async ({ payload }) => { await db.deleteCase(payload.caseId); return { ok: true }; });
+safe('resetBaseline', async ({ payload }) => { await db.clearBaseline(payload.caseId); return { ok: true }; });
+safe('assertionTypes', () => ASSERTION_TYPES);
 export const resolver = r.getDefinitions();
 
 // ---------- Forge SQL migrations (async, retried by the platform on throw) ----------
@@ -67,8 +94,14 @@ export async function runnerStep(event) {
   return out;
 }
 
+// ---------- Hourly scheduler: starts daily suites that are due ----------
+export async function nightly() {
+  const out = await runDueSuites();
+  console.log('scheduler', JSON.stringify(out).slice(0, 1500));
+  return out;
+}
+
 // ---------- Not implemented until later phases ----------
 const notYet = (phase) => async () => ({ error: `Not implemented yet (${phase}).` });
-export const nightly = notYet('Phase 2 scheduling');
 export const coachActions = notYet('Phase 3 Canary Coach');
 export const mcpTools = notYet('Phase 3 MCP tools');

@@ -3,15 +3,29 @@ app:
   runtime:
     name: nodejs24.x
     memoryMB: 512
+  rovo:
+    tag: canary
+    description: Regression tests for Rovo agents, checked against real Jira state
+    keywords:
+      - agent-testing
+      - regression
+      - rovo
 permissions:
   scopes:
-    - read:jira-work # issues, comments, changelog, agent sessions search
-    - write:jira-work # fixture issues, bulk agent invoke, regression bugs
-    - read:jira-user
-    - manage:jira-configuration
-    - read:confluence-content.summary
-    - write:confluence-content # knowledge-gap stubs (Phase 3)
-    - storage:app
+    # Map form so scheduled runs can trigger agents as the suite's run-as user
+    # (offline impersonation; asApp bulk invoke returns SESSION_NOT_STARTED).
+    read:jira-work:
+      allowImpersonation: true
+    write:jira-work:
+      allowImpersonation: true
+    read:jira-user: {}
+    manage:jira-configuration: {}
+    read:confluence-content.summary: {}
+    write:confluence-content: {} # knowledge-gap stubs
+    storage:app: {}
+    # Teamwork Graph owner lookup (asUser only, Preview). Missing grants return empty results.
+    read:graph:project:jira: {}
+    read:graph:user:atlassian: {}
 
 modules:
   jira:globalPage:
@@ -126,7 +140,7 @@ modules:
   scheduledTrigger:
     - key: nightly-canary
       function: nightly
-      interval: day
+      interval: hour # checks which suites are due; each suite runs at most daily
 
   consumer:
     - key: runner-consumer

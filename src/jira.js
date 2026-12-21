@@ -3,7 +3,8 @@
 import api, { route } from '@forge/api';
 import { randomUUID } from 'node:crypto';
 
-const ctx = (as) => (as === 'user' ? api.asUser() : api.asApp());
+// as: 'app' | 'user' (current user) | { accountId } (offline impersonation, scheduled runs).
+const ctx = (as) => (as === 'user' ? api.asUser() : as && as.accountId ? api.asUser(as.accountId) : api.asApp());
 
 export async function jira(as, method, path, body) {
   const res = await ctx(as).requestJira(path, {
@@ -62,3 +63,13 @@ export const createIssue = (as, projectKey, fx) =>
       labels: [...new Set([...(fx.labels || []), FIXTURE_LABEL])],
     },
   });
+
+export const addComment = (as, key, text) =>
+  jira(as, 'POST', route`/rest/api/3/issue/${key}/comment`, { body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] } });
+
+export const getProject = (as, key) => jira(as, 'GET', route`/rest/api/3/project/${key}?expand=lead`);
+export const getComponents = (as, key) => jira(as, 'GET', route`/rest/api/3/project/${key}/components`);
+export const getIssueTypes = (as, key) => jira(as, 'GET', route`/rest/api/3/issue/createmeta/${key}/issuetypes`);
+
+// Generic ADF create (regression bugs).
+export const createIssueAdf = (as, fields) => jira(as, 'POST', route`/rest/api/3/issue`, { fields });

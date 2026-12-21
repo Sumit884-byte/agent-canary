@@ -50,4 +50,12 @@ export const MIGRATIONS = [
     PRIMARY KEY (run_id, case_id)
   )`],
   ['v007_runs_finished', `ALTER TABLE runs ADD COLUMN finished DATETIME NULL, ADD COLUMN summary_json JSON NULL`],
+  ['v008_suite_schedule', `ALTER TABLE suites ADD COLUMN schedule VARCHAR(16) NOT NULL DEFAULT 'off', ADD COLUMN run_as VARCHAR(128) NULL, ADD COLUMN last_scheduled DATETIME NULL, ADD COLUMN component VARCHAR(255) NULL`],
+  // One open regression bug per case: later regressions comment on it instead of filing duplicates.
+  ['v009_bugs', `CREATE TABLE IF NOT EXISTS bugs (
+    case_id VARCHAR(36) PRIMARY KEY,
+    issue_key VARCHAR(32) NOT NULL,
+    run_id VARCHAR(36) NOT NULL,
+    created DATETIME NOT NULL
+  )`],
 ];

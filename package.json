@@ -10,7 +10,7 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@forge/cli": "^14.2.0"
+    "@forge/cli": "^16.2.0"
   },
   "dependencies": {
     "@forge/api": "^8.6.1",

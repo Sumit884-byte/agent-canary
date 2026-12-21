@@ -7,6 +7,7 @@ import { Queue } from '@forge/events';
 import { createIssue, getIssue, bulkInvoke } from './jira';
 import { normalise, classify, diffBaseline, FAILURE } from './assertions';
 import * as db from './db';
+import { fileRegressionBugs } from './bugs';
 
 const runnerQueue = new Queue({ key: 'canary-runner' });
 const POLL_EVERY_S = 30;
@@ -99,11 +100,16 @@ export async function pollRun({ runId }) {
 }
 
 async function finalise(runId) {
+  const run = await db.getRun(runId);
+  const suite = await db.getSuite(run.suite_id);
+  const cases = new Map((await db.listCases(run.suite_id)).map((c) => [c.id, c]));
   const results = await db.listResults(runId);
   const byClass = {};
   for (const r of results.filter((x) => !x.pass)) byClass[r.failure_class] = (byClass[r.failure_class] || 0) + 1;
   const regressions = results.filter((r) => r.diff?.regression).map((r) => ({ caseId: r.case_id, ...r.diff.regression }));
-  const summary = { total: results.length, passed: results.filter((r) => r.pass).length, byClass, regressions };
+  let bugs = [];
+  try { bugs = await fileRegressionBugs({ runId, suite, cases, results }); } catch (e) { bugs = [{ action: 'failed', error: String(e) }]; }
+  const summary = { total: results.length, passed: results.filter((r) => r.pass).length, byClass, regressions, bugs };
   const status = summary.passed === summary.total ? 'passed' : regressions.some((r) => r.regressed) ? 'regressed' : 'failed';
   await db.finishRun(runId, status, summary);
   return { runId, status, summary };
@@ -114,4 +120,41 @@ export async function runReport(runId) {
   if (!run) return { error: 'run not found' };
   const [results, rcs] = await Promise.all([db.listResults(runId), db.listRunCases(runId)]);
   return { run, results, inFlight: rcs.filter((r) => r.state === 'waiting').map((r) => ({ caseId: r.case_id, issueKey: r.issue_key, secondsLeft: Math.max(0, Math.round((r.deadline_ms - Date.now()) / 1000)) })) };
+}
+
+// ---- Scheduling (hourly trigger, no user context) ----
+// Each daily suite runs as its run-as user via offline impersonation (asApp cannot start sessions).
+export async function runDueSuites() {
+  const due = await db.listDueSuites();
+  const started = [];
+  for (const suite of due) {
+    await db.markScheduled(suite.id); // mark first so a failure doesn't retry every hour
+    try {
+      started.push({ suiteId: suite.id, ...(await startRun({ suiteId: suite.id, trigger: 'scheduled', as: { accountId: suite.run_as } })) });
+    } catch (e) {
+      started.push({ suiteId: suite.id, error: String(e) });
+    }
+  }
+  return { due: due.length, started };
+}
+
+// ---- Agent health ----
+const OVERDUE_MS = 26 * 3600 * 1000;
+export async function agentHealth(agentId) {
+  const suites = (await db.listSuites()).filter((s) => !agentId || s.agent_id === agentId);
+  const out = [];
+  for (const s of suites) {
+    const runs = (await db.listRuns(s.id, 10)).filter((r) => r.status !== 'running');
+    const last = runs[0] || null;
+    const passRate = runs.length ? runs.filter((r) => r.status === 'passed').length / runs.length : null;
+    const lastAt = last ? Date.parse(String(last.started).replace(' ', 'T') + 'Z') : null;
+    out.push({
+      suiteId: s.id, suite: s.name, agentId: s.agent_id, project: s.owner_project, schedule: s.schedule,
+      lastRun: last ? { id: last.id, status: last.status, started: last.started, passed: last.summary?.passed, total: last.summary?.total } : null,
+      passRate,
+      overdue: s.schedule === 'daily' && (!lastAt || Date.now() - lastAt > OVERDUE_MS),
+      regressed: last?.status === 'regressed',
+    });
+  }
+  return out;
 }

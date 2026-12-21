@@ -46,7 +46,7 @@ export const getRun = async (id) => {
 };
 
 export const listRuns = async (suiteId, limit = 20) =>
-  (await run('SELECT * FROM runs WHERE suite_id = ? ORDER BY started DESC LIMIT ?', suiteId, limit)).map((r) => ({ ...r, summary: json(r.summary_json) }));
+  (await run(`SELECT * FROM runs WHERE suite_id = ? ORDER BY started DESC LIMIT ${Math.max(1, Math.min(100, parseInt(limit, 10) || 20))}`, suiteId)).map((r) => ({ ...r, summary: json(r.summary_json) }));
 
 export const finishRun = (id, status, summary) =>
   run('UPDATE runs SET status = ?, finished = ?, summary_json = ? WHERE id = ?', status, mysqlNow(), JSON.stringify(summary), id);
@@ -79,3 +79,42 @@ export const setBaseline = (caseId, result) => run(
   'INSERT INTO baselines (case_id, result_json) VALUES (?, ?) ON DUPLICATE KEY UPDATE result_json = VALUES(result_json)',
   caseId, JSON.stringify(result),
 );
+
+// ---- Phase 2: editing, scheduling, health, bugs ----
+export async function updateSuite(id, patch) {
+  const cols = { name: 'name', agentId: 'agent_id', ownerProject: 'owner_project', schedule: 'schedule', runAs: 'run_as', component: 'component' };
+  const sets = []; const vals = [];
+  for (const [k, col] of Object.entries(cols)) if (patch[k] !== undefined) { sets.push(`${col} = ?`); vals.push(patch[k]); }
+  if (!sets.length) return;
+  await run(`UPDATE suites SET ${sets.join(', ')} WHERE id = ?`, ...vals, id);
+}
+
+export async function deleteSuite(id) {
+  await run('DELETE FROM cases WHERE suite_id = ?', id);
+  await run('DELETE FROM suites WHERE id = ?', id);
+}
+
+export const updateCase = (id, { fixture, assertions, timeoutS }) => run(
+  'UPDATE cases SET fixture_json = ?, assertions_json = ?, timeout_s = ? WHERE id = ?',
+  JSON.stringify(fixture), JSON.stringify(assertions), timeoutS, id,
+);
+
+export async function deleteCase(id) {
+  await run('DELETE FROM baselines WHERE case_id = ?', id);
+  await run('DELETE FROM cases WHERE id = ?', id);
+}
+
+export const clearBaseline = (caseId) => run('DELETE FROM baselines WHERE case_id = ?', caseId);
+
+// Suites with a daily schedule whose last scheduled start is older than 23h (or never).
+export const listDueSuites = () => run(
+  "SELECT * FROM suites WHERE schedule = 'daily' AND run_as IS NOT NULL AND (last_scheduled IS NULL OR last_scheduled < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 23 HOUR))",
+);
+export const markScheduled = (id) => run('UPDATE suites SET last_scheduled = UTC_TIMESTAMP() WHERE id = ?', id);
+
+export const getBug = async (caseId) => (await run('SELECT * FROM bugs WHERE case_id = ?', caseId))[0] || null;
+export const putBug = (caseId, issueKey, runId) => run(
+  'INSERT INTO bugs (case_id, issue_key, run_id, created) VALUES (?, ?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE issue_key = VALUES(issue_key), run_id = VALUES(run_id), created = VALUES(created)',
+  caseId, issueKey, runId,
+);
+export const deleteBug = (caseId) => run('DELETE FROM bugs WHERE case_id = ?', caseId);
