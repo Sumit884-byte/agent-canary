@@ -347,7 +347,7 @@ const App = () => {
       : <Suites openSuite={openSuite} />;
   return (
     <Stack space="space.200">
-      <Heading as="h2">Agent Canary</Heading>
+      <Text>Regression tests for Rovo agents, checked against real Jira state.</Text>
       <Tabs id="main" selected={tab} onChange={(i) => setTab(i)}>
         <TabList>
           <Tab>Agent health</Tab>
