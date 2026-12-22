@@ -1,5 +1,4 @@
 node_modules/
 .env
 *.log
-video/*.mp4
 __pycache__/

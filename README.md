@@ -80,3 +80,7 @@ src/db.js, schema.js    Forge SQL access and migrations
 src/frontend/index.jsx  UI Kit app: Agent health, Suites, Run detail, Setup
 docs/PHASE*.md          what was verified live in each phase, with run IDs
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
