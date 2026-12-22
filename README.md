@@ -84,3 +84,5 @@ docs/PHASE*.md          what was verified live in each phase, with run IDs
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+Privacy: [PRIVACY.md](PRIVACY.md) · Terms: [TERMS.md](TERMS.md)
